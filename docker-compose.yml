@@ -1,31 +1,49 @@
 version: "3.8"
 
 services:
-    # Service untuk aplikasi PHP-FPM Anda
+    # Service untuk PHP-FPM
     php-fpm:
-        # Gunakan Dockerfile di direktori saat ini untuk membangun image
         build:
             context: .
             dockerfile: Dockerfile
-        # Mount folder proyek lokal ke dalam kontainer
         volumes:
             - .:/var/www
-        # Expose port 9000 agar bisa diakses oleh Nginx
         expose:
             - 9000
+        depends_on:
+            - postgres # Tambahkan dependensi ke layanan PostgreSQL
+        environment:
+            # Pastikan ini sesuai dengan konfigurasi database di .env
+            DB_HOST: postgres # Ubah dari 127.0.0.1 ke nama service PostgreSQL
+            DB_DATABASE: ${DB_DATABASE}
+            DB_USERNAME: ${DB_USERNAME}
+            DB_PASSWORD: ${DB_PASSWORD}
 
     # Service untuk Nginx
     nginx:
-        # Gunakan image Nginx stabil versi alpine
         image: nginx:stable-alpine
-        # Pastikan service php-fpm sudah berjalan sebelum Nginx dimulai
         depends_on:
             - php-fpm
         volumes:
-            # Mount folder proyek lokal ke dalam kontainer
             - .:/var/www
-            # Mount file konfigurasi Nginx dari folder lokal ke dalam kontainer
             - ./.docker/nginx/nginx.conf:/etc/nginx/conf.d/default.conf
-        # Mapping port 80 dari host ke kontainer
         ports:
             - "80:80"
+        restart: always
+
+    # Layanan baru untuk PostgreSQL
+    postgres:
+        image: postgres:15-alpine
+        restart: always
+        ports:
+            - "5432:5432"
+        environment:
+            POSTGRES_DB: ${DB_DATABASE}
+            POSTGRES_USER: ${DB_USERNAME}
+            POSTGRES_PASSWORD: ${DB_PASSWORD}
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+
+# Persistent volumes untuk data PostgreSQL
+volumes:
+    postgres_data:
